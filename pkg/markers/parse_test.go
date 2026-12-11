@@ -50,6 +50,11 @@ type allOptionalStruct struct {
 	OptInt *int
 }
 
+type partAnonymous struct {
+	Anon  []string `marker:",anonymous"`
+	Named string   `marker:"named,optional"`
+}
+
 type CustomType struct {
 	Value any
 }
@@ -74,6 +79,7 @@ var _ = Describe("Parsing", func() {
 			mustDefine(reg, "testing:tripleDefined", DescribesPackage, 0)
 			mustDefine(reg, "testing:tripleDefined", DescribesField, "")
 			mustDefine(reg, "testing:tripleDefined", DescribesType, false)
+			mustDefine(reg, "testing:partAnonymous", DescribesPackage, partAnonymous{})
 
 			defn, err := MakeAnyTypeDefinition("testing:custom", DescribesPackage, CustomType{})
 			Expect(err).NotTo(HaveOccurred())
@@ -92,6 +98,25 @@ var _ = Describe("Parsing", func() {
 		})
 
 		It("should parse raw-argument markers", parseTestCase{reg: &reg, raw: "+testing:raw=this;totally,doesn't;get,parsed", output: RawArguments("this;totally,doesn't;get,parsed")}.Run)
+
+		Context("when parsing mixed anonymous and named fields", func() {
+			It("should parse an anonymous first field", parseTestCase{
+				reg: &reg,
+				raw: "+testing:partAnonymous=foo;bar",
+				output: partAnonymous{
+					Anon: []string{"foo", "bar"},
+				},
+			}.Run)
+
+			It("should parse an anonymous first field and subsequent named fields", parseTestCase{
+				reg: &reg,
+				raw: "+testing:partAnonymous=foo;bar,named=hello",
+				output: partAnonymous{
+					Anon:  []string{"foo", "bar"},
+					Named: "hello",
+				},
+			}.Run)
+		})
 
 		Context("when parsing multi-field markers", func() {
 			definitelyAString := "optional string"

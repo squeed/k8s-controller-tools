@@ -754,9 +754,6 @@ type Definition struct {
 // (actually the original object), and thus the field
 // doesn't get named as part of the name.
 func (d *Definition) AnonymousField() bool {
-	if len(d.Fields) != 1 {
-		return false
-	}
 	_, hasAnonField := d.Fields[""]
 	return hasAnonField
 }
@@ -781,6 +778,9 @@ func argumentInfo(fieldName string, tag reflect.StructTag) (argName string, opti
 	for _, tagOption := range markerTagParts[1:] {
 		if tagOption == "optional" {
 			optionalOpt = true
+		}
+		if tagOption == "anonymous" {
+			argName = ""
 		}
 	}
 
@@ -888,7 +888,13 @@ func (d *Definition) Parse(rawMarker string) (any, error) {
 		field := d.Fields[""]
 		field.Parse(scanner, fields, outTarget)
 		seen[""] = struct{}{} // mark as seen for strict definitions
-	} else if !d.Empty() && scanner.Peek() != sc.EOF {
+	}
+	if !d.Empty() && scanner.Peek() != sc.EOF {
+		if _, ok := seen[""]; ok {
+			if !expect(scanner, ',', "comma") {
+				scanner.Error(scanner, "expected comma")
+			}
+		}
 		// if we expect *and* actually have arguments passed
 		// parse the argument name
 		for expect(scanner, sc.Ident, "argument name") {
